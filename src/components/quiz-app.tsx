@@ -4,40 +4,17 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogClose,
 } from "@/components/ui/dialog";
 import { QuestionList, AnswerList, TEAM_MEMBERS } from "@/lib/quiz-data";
 
 type Screen = "start" | "quiz" | "results";
-
-const SHAPES = ["●", "▲", "■", "◆", "★", "◗"];
-const COLORS = ["text-[#BFFF00]", "text-[#FF2E63]", "text-[#00D4FF]", "text-[#FFD600]"];
-
-function FloatingShape({ index }: { index: number }) {
-  const shape = SHAPES[index % SHAPES.length];
-  const color = COLORS[index % COLORS.length];
-  const size = 16 + (index % 3) * 12;
-  const left = (index * 17 + 5) % 90;
-  const top = (index * 23 + 10) % 85;
-  const delay = index * 0.4;
-
-  return (
-    <motion.div
-      className={`absolute ${color} pointer-events-none select-none opacity-20`}
-      style={{ left: `${left}%`, top: `${top}%`, fontSize: size }}
-      animate={{ y: [-8, 8, -8], rotate: [0, 10, -10, 0] }}
-      transition={{ duration: 4 + index, repeat: Infinity, delay, ease: "easeInOut" }}
-    >
-      {shape}
-    </motion.div>
-  );
-}
 
 export default function QuizApp() {
   const [screen, setScreen] = useState<Screen>("start");
@@ -45,9 +22,8 @@ export default function QuizApp() {
   const [score, setScore] = useState(0);
   const [answerText, setAnswerText] = useState("");
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
-  const [highScore, setHighScore] = useState(0);
+  const [highScore, setHighScore] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const [shakeInput, setShakeInput] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -57,7 +33,7 @@ export default function QuizApp() {
 
   const saveHighScore = useCallback(
     (newScore: number) => {
-      if (newScore > highScore) {
+      if (highScore === null || newScore > highScore) {
         localStorage.setItem("quizHighScore", String(newScore));
         setHighScore(newScore);
       }
@@ -72,29 +48,24 @@ export default function QuizApp() {
     setFeedback(null);
     setSubmitted(false);
     setScreen("quiz");
-    setTimeout(() => inputRef.current?.focus(), 100);
+    setTimeout(() => inputRef.current?.focus(), 150);
   };
 
   const checkAnswer = () => {
     if (answerText.trim() === "" || submitted) return;
-
     const correctAnswer = AnswerList[currentQuestionIndex];
-    if (answerText.trim().toLowerCase() === correctAnswer.toLowerCase()) {
+    if (answerText.trim() === correctAnswer) {
       setFeedback("correct");
       setScore((s) => s + 1);
     } else {
       setFeedback("incorrect");
-      setShakeInput(true);
-      setTimeout(() => setShakeInput(false), 400);
     }
     setSubmitted(true);
   };
 
   const nextQuestion = () => {
     if (currentQuestionIndex >= QuestionList.length - 1) {
-      saveHighScore(score + (feedback === "correct" ? 0 : 0));
-      // score already updated
-      const finalScore = score;
+      const finalScore = feedback === "correct" ? score : score;
       saveHighScore(finalScore);
       setScreen("results");
       return;
@@ -103,7 +74,7 @@ export default function QuizApp() {
     setAnswerText("");
     setFeedback(null);
     setSubmitted(false);
-    setTimeout(() => inputRef.current?.focus(), 100);
+    setTimeout(() => inputRef.current?.focus(), 150);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -113,426 +84,405 @@ export default function QuizApp() {
     }
   };
 
-  const progress = ((currentQuestionIndex + (submitted ? 1 : 0)) / QuestionList.length) * 100;
+  const progress =
+    ((currentQuestionIndex + (submitted ? 1 : 0)) / QuestionList.length) * 100;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[var(--background)] flex items-center justify-center px-4 py-8">
-      {/* Floating background shapes */}
-      {Array.from({ length: 8 }).map((_, i) => (
-        <FloatingShape key={i} index={i} />
-      ))}
-
-      {/* Diagonal stripe accent */}
-      <div
-        className="absolute -top-20 -right-20 w-80 h-80 bg-[#BFFF00] rotate-12 opacity-30 rounded-3xl"
-        style={{ zIndex: 0 }}
-      />
-      <div
-        className="absolute -bottom-16 -left-16 w-64 h-64 bg-[#FF2E63] -rotate-12 opacity-20 rounded-3xl"
-        style={{ zIndex: 0 }}
-      />
-
+    <div className="min-h-screen bg-[var(--background)] flex items-center justify-center px-4 py-8">
       <AnimatePresence mode="wait">
-        {/* ============ START SCREEN ============ */}
+        {/* ========== START SCREEN ========== */}
         {screen === "start" && (
           <motion.div
             key="start"
-            initial={{ opacity: 0, y: 40 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -40 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-md"
+            exit={{ opacity: 0, y: -24 }}
+            transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
+            className="w-full max-w-sm flex flex-col items-center"
           >
-            <div className="bg-white border-3 border-[var(--foreground)] rounded-2xl shadow-brutal-lg p-8 sm:p-10">
-              {/* Title */}
-              <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 0.1, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                className="text-center mb-8"
-              >
-                <div className="inline-block bg-[#BFFF00] border-2 border-[var(--foreground)] rounded-lg px-4 py-1 shadow-brutal-sm mb-4">
-                  <span className="font-mono text-xs font-bold tracking-widest uppercase">
-                    Math Challenge
-                  </span>
-                </div>
-                <h1
-                  className="text-5xl sm:text-6xl font-black tracking-tight leading-none"
-                  style={{ fontFamily: "var(--font-display)" }}
-                >
-                  MyFirst
-                  <br />
-                  <span className="text-[#FF2E63]">Quiz</span>
-                </h1>
-                <p className="mt-3 text-sm text-muted-foreground font-mono">
-                  {QuestionList.length} questions · addition & multiplication
-                </p>
-              </motion.div>
+            {/* Badge */}
+            <motion.span
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="inline-block bg-[var(--primary)] text-white text-[10px] font-semibold tracking-[0.2em] uppercase px-3 py-1 rounded mb-6"
+            >
+              Math Quiz
+            </motion.span>
 
-              {/* High Score */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.3 }}
-                className="flex justify-center mb-6"
+            {/* Title */}
+            <motion.h1
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15, duration: 0.5 }}
+              className="text-center leading-none mb-4"
+            >
+              <span
+                className="block text-5xl sm:text-6xl text-[var(--foreground)]"
+                style={{ fontFamily: "var(--font-display)" }}
               >
-                <div className="bg-[var(--muted)] border-2 border-[var(--foreground)] rounded-xl px-5 py-3 shadow-brutal-sm">
-                  <span className="font-mono text-sm">
-                    Best Score:{" "}
-                    <span className="font-bold text-lg">
-                      {highScore}
-                    </span>
-                    <span className="text-muted-foreground">/{QuestionList.length}</span>
-                  </span>
-                </div>
-              </motion.div>
+                MyFirst
+              </span>
+              <span
+                className="block text-5xl sm:text-6xl italic text-[var(--primary)]"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                Quiz.
+              </span>
+            </motion.h1>
 
-              {/* Start Button */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4, duration: 0.4 }}
-              >
-                <Button
-                  onClick={startQuiz}
-                  className="w-full h-14 text-lg font-bold border-3 border-[var(--foreground)] bg-[#BFFF00] text-[var(--foreground)] hover:bg-[#d4ff4d] shadow-brutal active:shadow-none active:translate-x-1 active:translate-y-1 transition-all rounded-xl"
-                >
-                  Start Quiz →
-                </Button>
-              </motion.div>
+            {/* Subtitle */}
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.3 }}
+              className="text-center text-sm text-[var(--muted-foreground)] leading-relaxed mb-10"
+            >
+              Ten questions. No tricks.
+              <br />
+              Just numbers.
+            </motion.p>
 
-              {/* Credits */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.6 }}
-                className="mt-6 text-center"
+            {/* High Score */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.35 }}
+              className="w-full flex items-center justify-between border-t border-b border-[var(--border)] py-3 px-1 mb-8"
+            >
+              <span className="text-[11px] font-semibold tracking-[0.15em] uppercase text-[var(--foreground)]">
+                Best
+              </span>
+              <span className="text-sm text-[var(--muted-foreground)]">
+                {highScore !== null
+                  ? `${highScore} / ${QuestionList.length}`
+                  : "No score yet"}
+              </span>
+            </motion.div>
+
+            {/* Start Button */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="w-full"
+            >
+              <Button
+                onClick={startQuiz}
+                className="w-full h-13 text-base font-semibold bg-[var(--primary)] text-white hover:bg-[var(--color-coral-hover)] rounded-xl transition-colors cursor-pointer"
               >
-                <Dialog>
-                  <DialogTrigger className="font-mono text-xs text-muted-foreground hover:text-[var(--foreground)] underline underline-offset-4 decoration-dotted transition-colors cursor-pointer">
-                      Meet the team ↗
-                  </DialogTrigger>
-                  <DialogContent className="border-3 border-[var(--foreground)] shadow-brutal-lg rounded-2xl bg-white max-w-sm">
-                    <DialogHeader>
-                      <DialogTitle
-                        className="text-2xl font-black"
-                        style={{ fontFamily: "var(--font-display)" }}
-                      >
-                        Team Members
-                      </DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-2 mt-2">
-                      {TEAM_MEMBERS.map((member, i) => (
-                        <motion.div
-                          key={member}
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: i * 0.08 }}
-                          className="flex items-center gap-3 bg-[var(--muted)] border-2 border-[var(--foreground)] rounded-lg px-4 py-2.5 shadow-brutal-sm"
-                        >
-                          <span className={`text-lg ${COLORS[i % COLORS.length]}`}>
-                            {SHAPES[i % SHAPES.length]}
-                          </span>
-                          <span className="font-mono text-sm font-medium">{member}</span>
-                        </motion.div>
-                      ))}
+                Start Quiz &nbsp;→
+              </Button>
+            </motion.div>
+
+            {/* Credits Link */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.55 }}
+              className="mt-5"
+            >
+              <Dialog>
+                <DialogTrigger className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer">
+                  Credits &amp; About
+                </DialogTrigger>
+                <DialogContent className="rounded-2xl bg-white max-w-sm p-6 border border-[var(--border)]">
+                  <DialogHeader className="text-left">
+                    <DialogTitle
+                      className="text-xl italic"
+                      style={{ fontFamily: "var(--font-display)" }}
+                    >
+                      MyFirstQuiz
+                    </DialogTitle>
+                    <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                      Math Quiz · Group Project
+                    </p>
+                  </DialogHeader>
+                  <div className="mt-5">
+                    <p className="text-[10px] font-semibold tracking-[0.2em] uppercase text-[var(--muted-foreground)] mb-3">
+                      Group Members
+                    </p>
+                    <div className="divide-y divide-[var(--border)]">
+                      {TEAM_MEMBERS.map((member, i) => {
+                        const parts = member.split(", ");
+                        return (
+                          <div
+                            key={member}
+                            className="flex items-center justify-between py-3"
+                          >
+                            <p className="text-sm">
+                              <span className="font-semibold">{parts[0]},</span>{" "}
+                              <span className="text-[var(--muted-foreground)]">
+                                {parts[1]}
+                              </span>
+                            </p>
+                            <span className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                              {String(i + 1).padStart(2, "0")}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
-                  </DialogContent>
-                </Dialog>
-              </motion.div>
-            </div>
+                  </div>
+                  <DialogClose className="w-full mt-4 h-11 border border-[var(--border)] rounded-xl text-sm font-medium hover:bg-[var(--muted)] transition-colors cursor-pointer">
+                    Close
+                  </DialogClose>
+                </DialogContent>
+              </Dialog>
+            </motion.div>
           </motion.div>
         )}
 
-        {/* ============ QUIZ SCREEN ============ */}
+        {/* ========== QUIZ SCREEN ========== */}
         {screen === "quiz" && (
           <motion.div
             key={`quiz-${currentQuestionIndex}`}
-            initial={{ opacity: 0, x: 60, scale: 0.95 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: -60, scale: 0.95 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-md"
+            initial={{ opacity: 0, x: 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -40 }}
+            transition={{ duration: 0.35, ease: [0.25, 1, 0.5, 1] }}
+            className="w-full max-w-sm"
           >
-            <div className="bg-white border-3 border-[var(--foreground)] rounded-2xl shadow-brutal-lg overflow-hidden">
-              {/* Progress bar */}
-              <div className="h-2 bg-[var(--muted)]">
-                <motion.div
-                  className="h-full bg-[#BFFF00]"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progress}%` }}
-                  transition={{ duration: 0.5, ease: "easeOut" }}
-                />
-              </div>
-
-              <div className="p-8 sm:p-10">
-                {/* Top bar */}
-                <div className="flex items-center justify-between mb-8">
-                  <Badge
-                    variant="outline"
-                    className="font-mono text-xs border-2 border-[var(--foreground)] rounded-lg px-3 py-1 shadow-brutal-sm"
-                  >
-                    Q{currentQuestionIndex + 1}/{QuestionList.length}
-                  </Badge>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-muted-foreground">Score</span>
-                    <div className="bg-[var(--foreground)] text-[var(--primary-foreground)] font-mono font-bold text-sm px-3 py-1 rounded-lg">
-                      {score}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Question */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 }}
-                  className="text-center mb-10"
-                >
-                  <p className="font-mono text-xs text-muted-foreground uppercase tracking-widest mb-3">
-                    Solve this
-                  </p>
-                  <h2
-                    className="text-4xl sm:text-5xl font-black tracking-tight"
-                    style={{ fontFamily: "var(--font-display)" }}
-                  >
-                    {QuestionList[currentQuestionIndex]}
-                  </h2>
-                </motion.div>
-
-                {/* Input */}
-                <motion.div
-                  className={shakeInput ? "animate-shake" : ""}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.2 }}
-                >
-                  <Input
-                    ref={inputRef}
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="Your answer"
-                    value={answerText}
-                    onChange={(e) => setAnswerText(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    disabled={submitted}
-                    className={`h-14 text-center text-xl font-bold font-mono border-3 rounded-xl shadow-brutal-sm transition-colors ${
-                      feedback === "correct"
-                        ? "border-[#00C853] bg-[#00C853]/10"
-                        : feedback === "incorrect"
-                        ? "border-[#FF1744] bg-[#FF1744]/10"
-                        : "border-[var(--foreground)]"
-                    }`}
-                  />
-                </motion.div>
-
-                {/* Feedback */}
-                <div className="h-12 flex items-center justify-center mt-4">
-                  <AnimatePresence>
-                    {feedback && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.5, y: 10 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ type: "spring", stiffness: 400, damping: 15 }}
-                      >
-                        {feedback === "correct" ? (
-                          <span className="font-mono font-bold text-lg text-[#00C853]">
-                            ✓ Correct!
-                          </span>
-                        ) : (
-                          <span className="font-mono font-bold text-lg text-[#FF1744]">
-                            ✗ Incorrect! Answer: {AnswerList[currentQuestionIndex]}
-                          </span>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* Buttons */}
-                <div className="flex gap-3 mt-4">
-                  {!submitted ? (
-                    <Button
-                      onClick={checkAnswer}
-                      disabled={answerText.trim() === ""}
-                      className="flex-1 h-13 text-base font-bold border-3 border-[var(--foreground)] bg-[var(--foreground)] text-[var(--primary-foreground)] hover:bg-[#2a2a4e] shadow-brutal active:shadow-none active:translate-x-1 active:translate-y-1 transition-all rounded-xl disabled:opacity-40"
-                    >
-                      Submit
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={nextQuestion}
-                      className="flex-1 h-13 text-base font-bold border-3 border-[var(--foreground)] bg-[#BFFF00] text-[var(--foreground)] hover:bg-[#d4ff4d] shadow-brutal active:shadow-none active:translate-x-1 active:translate-y-1 transition-all rounded-xl"
-                    >
-                      {currentQuestionIndex === QuestionList.length - 1
-                        ? "See Results →"
-                        : "Next →"}
-                    </Button>
-                  )}
-                </div>
-              </div>
+            {/* Progress */}
+            <div className="w-full h-1 bg-[var(--border)] rounded-full mb-8 overflow-hidden">
+              <motion.div
+                className="h-full bg-[var(--primary)] rounded-full"
+                initial={{ width: 0 }}
+                animate={{ width: `${progress}%` }}
+                transition={{ duration: 0.4, ease: "easeOut" }}
+              />
             </div>
+
+            {/* Top bar */}
+            <div className="flex items-center justify-between mb-10">
+              <span className="text-[11px] font-semibold tracking-[0.15em] uppercase text-[var(--muted-foreground)]">
+                Q{currentQuestionIndex + 1} / {QuestionList.length}
+              </span>
+              <span className="text-sm text-[var(--foreground)] font-medium">
+                Score: {score}
+              </span>
+            </div>
+
+            {/* Question */}
+            <div className="text-center mb-10">
+              <p className="text-xs text-[var(--muted-foreground)] uppercase tracking-[0.15em] mb-4">
+                Solve
+              </p>
+              <h2
+                className="text-4xl sm:text-5xl text-[var(--foreground)]"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                {QuestionList[currentQuestionIndex]}
+              </h2>
+            </div>
+
+            {/* Input */}
+            <div className="mb-3">
+              <Input
+                ref={inputRef}
+                type="text"
+                inputMode="numeric"
+                placeholder="Your answer"
+                value={answerText}
+                onChange={(e) => setAnswerText(e.target.value)}
+                onKeyDown={handleKeyDown}
+                disabled={submitted}
+                className={`h-13 text-center text-lg font-medium rounded-xl border transition-colors ${
+                  feedback === "correct"
+                    ? "border-[var(--color-correct)] bg-[var(--color-correct)]/5"
+                    : feedback === "incorrect"
+                    ? "border-[var(--color-wrong)] bg-[var(--color-wrong)]/5"
+                    : "border-[var(--border)]"
+                }`}
+              />
+            </div>
+
+            {/* Feedback */}
+            <div className="h-8 flex items-center justify-center mb-4">
+              <AnimatePresence>
+                {feedback && (
+                  <motion.p
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className={`text-sm font-medium ${
+                      feedback === "correct"
+                        ? "text-[var(--color-correct)]"
+                        : "text-[var(--color-wrong)]"
+                    }`}
+                  >
+                    {feedback === "correct"
+                      ? "Correct!"
+                      : `Incorrect — answer is ${AnswerList[currentQuestionIndex]}`}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Button */}
+            {!submitted ? (
+              <Button
+                onClick={checkAnswer}
+                disabled={answerText.trim() === ""}
+                className="w-full h-13 text-base font-semibold bg-[var(--foreground)] text-white hover:bg-[#444] rounded-xl transition-colors disabled:opacity-30 cursor-pointer"
+              >
+                Submit
+              </Button>
+            ) : (
+              <Button
+                onClick={nextQuestion}
+                className="w-full h-13 text-base font-semibold bg-[var(--primary)] text-white hover:bg-[var(--color-coral-hover)] rounded-xl transition-colors cursor-pointer"
+              >
+                {currentQuestionIndex === QuestionList.length - 1
+                  ? "See Results →"
+                  : "Next →"}
+              </Button>
+            )}
           </motion.div>
         )}
 
-        {/* ============ RESULTS SCREEN ============ */}
+        {/* ========== RESULTS SCREEN ========== */}
         {screen === "results" && (
           <motion.div
             key="results"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-md"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -24 }}
+            transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
+            className="w-full max-w-sm flex flex-col items-center text-center"
           >
-            <div className="bg-white border-3 border-[var(--foreground)] rounded-2xl shadow-brutal-lg p-8 sm:p-10 text-center">
-              {/* Confetti burst for perfect score */}
-              {score === QuestionList.length && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="absolute inset-0 flex items-center justify-center pointer-events-none text-6xl"
-                >
-                  {["🎉", "⭐", "🏆", "✨"].map((emoji, i) => (
-                    <motion.span
-                      key={i}
-                      initial={{ opacity: 0, y: 0 }}
-                      animate={{
-                        opacity: [0, 1, 0],
-                        y: [-20, -80],
-                        x: [0, (i - 1.5) * 60],
-                      }}
-                      transition={{ duration: 1.5, delay: i * 0.15, ease: "easeOut" }}
-                      className="absolute"
-                    >
-                      {emoji}
-                    </motion.span>
-                  ))}
-                </motion.div>
-              )}
+            {/* Badge */}
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.1 }}
+              className="inline-block bg-[var(--primary)] text-white text-[10px] font-semibold tracking-[0.2em] uppercase px-3 py-1 rounded mb-8"
+            >
+              Complete
+            </motion.span>
 
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: "spring", stiffness: 300, damping: 15, delay: 0.1 }}
-              >
-                <div className="inline-block bg-[#BFFF00] border-2 border-[var(--foreground)] rounded-lg px-4 py-1 shadow-brutal-sm mb-6">
-                  <span className="font-mono text-xs font-bold tracking-widest uppercase">
-                    Quiz Complete
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Score circle */}
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: "spring", stiffness: 200, damping: 12, delay: 0.2 }}
-                className="inline-flex items-center justify-center w-36 h-36 rounded-full border-4 border-[var(--foreground)] shadow-brutal-lg mb-6"
-                style={{
-                  background:
-                    score / QuestionList.length >= 0.7
-                      ? "#BFFF00"
-                      : score / QuestionList.length >= 0.4
-                      ? "#FFD600"
-                      : "#FF2E63",
-                }}
-              >
-                <div>
-                  <span
-                    className="text-5xl font-black block leading-none"
-                    style={{ fontFamily: "var(--font-display)" }}
-                  >
-                    {score}
-                  </span>
-                  <span className="font-mono text-xs font-bold">
-                    /{QuestionList.length}
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Message */}
-              <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 }}
-                className="text-lg font-bold mb-2"
+            {/* Score */}
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.15, type: "spring", stiffness: 200, damping: 14 }}
+              className="mb-4"
+            >
+              <span
+                className="text-7xl sm:text-8xl text-[var(--foreground)]"
                 style={{ fontFamily: "var(--font-display)" }}
               >
-                {score === QuestionList.length
-                  ? "Perfect Score! You're a genius!"
-                  : score >= QuestionList.length * 0.7
-                  ? "Great job! Almost perfect!"
-                  : score >= QuestionList.length * 0.4
-                  ? "Good effort! Keep practicing!"
-                  : "Don't give up! Try again!"}
-              </motion.p>
-
-              {/* High score */}
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.5 }}
-                className="font-mono text-xs text-muted-foreground mb-8"
+                {score}
+              </span>
+              <span
+                className="text-3xl text-[var(--muted-foreground)]"
+                style={{ fontFamily: "var(--font-display)" }}
               >
-                Best Score: {highScore}/{QuestionList.length}
-              </motion.p>
+                /{QuestionList.length}
+              </span>
+            </motion.div>
 
-              {/* Play Again */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.6 }}
-              >
-                <Button
-                  onClick={startQuiz}
-                  className="w-full h-14 text-lg font-bold border-3 border-[var(--foreground)] bg-[#BFFF00] text-[var(--foreground)] hover:bg-[#d4ff4d] shadow-brutal active:shadow-none active:translate-x-1 active:translate-y-1 transition-all rounded-xl"
-                >
-                  Play Again ↻
-                </Button>
-              </motion.div>
+            {/* Message */}
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.3 }}
+              className="text-sm text-[var(--muted-foreground)] mb-10 leading-relaxed"
+            >
+              {score === QuestionList.length
+                ? "Perfect score. Flawless."
+                : score >= QuestionList.length * 0.7
+                ? "Great job. Almost there."
+                : score >= QuestionList.length * 0.4
+                ? "Good effort. Keep going."
+                : "Room to grow. Try again."}
+            </motion.p>
 
-              {/* Team credit */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.8 }}
-                className="mt-6"
+            {/* Best score */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.35 }}
+              className="w-full flex items-center justify-between border-t border-b border-[var(--border)] py-3 px-1 mb-8"
+            >
+              <span className="text-[11px] font-semibold tracking-[0.15em] uppercase text-[var(--foreground)]">
+                Best
+              </span>
+              <span className="text-sm text-[var(--muted-foreground)]">
+                {highScore} / {QuestionList.length}
+              </span>
+            </motion.div>
+
+            {/* Play Again */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="w-full"
+            >
+              <Button
+                onClick={startQuiz}
+                className="w-full h-13 text-base font-semibold bg-[var(--primary)] text-white hover:bg-[var(--color-coral-hover)] rounded-xl transition-colors cursor-pointer"
               >
-                <Dialog>
-                  <DialogTrigger className="font-mono text-xs text-muted-foreground hover:text-[var(--foreground)] underline underline-offset-4 decoration-dotted transition-colors cursor-pointer">
-                      Made by Team Brainwave ↗
-                  </DialogTrigger>
-                  <DialogContent className="border-3 border-[var(--foreground)] shadow-brutal-lg rounded-2xl bg-white max-w-sm">
-                    <DialogHeader>
-                      <DialogTitle
-                        className="text-2xl font-black"
-                        style={{ fontFamily: "var(--font-display)" }}
-                      >
-                        Team Members
-                      </DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-2 mt-2">
-                      {TEAM_MEMBERS.map((member, i) => (
-                        <motion.div
-                          key={member}
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: i * 0.08 }}
-                          className="flex items-center gap-3 bg-[var(--muted)] border-2 border-[var(--foreground)] rounded-lg px-4 py-2.5 shadow-brutal-sm"
-                        >
-                          <span className={`text-lg ${COLORS[i % COLORS.length]}`}>
-                            {SHAPES[i % SHAPES.length]}
-                          </span>
-                          <span className="font-mono text-sm font-medium">{member}</span>
-                        </motion.div>
-                      ))}
+                Play Again &nbsp;↻
+              </Button>
+            </motion.div>
+
+            {/* Credits */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.55 }}
+              className="mt-5"
+            >
+              <Dialog>
+                <DialogTrigger className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer">
+                  Credits &amp; About
+                </DialogTrigger>
+                <DialogContent className="rounded-2xl bg-white max-w-sm p-6 border border-[var(--border)]">
+                  <DialogHeader className="text-left">
+                    <DialogTitle
+                      className="text-xl italic"
+                      style={{ fontFamily: "var(--font-display)" }}
+                    >
+                      MyFirstQuiz
+                    </DialogTitle>
+                    <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                      Math Quiz · Group Project
+                    </p>
+                  </DialogHeader>
+                  <div className="mt-5">
+                    <p className="text-[10px] font-semibold tracking-[0.2em] uppercase text-[var(--muted-foreground)] mb-3">
+                      Group Members
+                    </p>
+                    <div className="divide-y divide-[var(--border)]">
+                      {TEAM_MEMBERS.map((member, i) => {
+                        const parts = member.split(", ");
+                        return (
+                          <div
+                            key={member}
+                            className="flex items-center justify-between py-3"
+                          >
+                            <p className="text-sm">
+                              <span className="font-semibold">{parts[0]},</span>{" "}
+                              <span className="text-[var(--muted-foreground)]">
+                                {parts[1]}
+                              </span>
+                            </p>
+                            <span className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                              {String(i + 1).padStart(2, "0")}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
-                  </DialogContent>
-                </Dialog>
-              </motion.div>
-            </div>
+                  </div>
+                  <DialogClose className="w-full mt-4 h-11 border border-[var(--border)] rounded-xl text-sm font-medium hover:bg-[var(--muted)] transition-colors cursor-pointer">
+                    Close
+                  </DialogClose>
+                </DialogContent>
+              </Dialog>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
